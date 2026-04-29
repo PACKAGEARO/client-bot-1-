@@ -10,6 +10,7 @@ const {
   EmbedBuilder,
   Events,
   GatewayIntentBits,
+  MessageFlags,
   PermissionFlagsBits,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
@@ -732,12 +733,12 @@ async function createTicket(interaction, section) {
   if (result.existingChannelId) {
     await interaction.reply({
       content: `You already have an open ticket: <#${result.existingChannelId}>`,
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     return;
   }
 
-  await interaction.reply({ content: `Created your ticket: ${result.channel}`, ephemeral: true });
+  await interaction.reply({ content: `Created your ticket: ${result.channel}`, flags: MessageFlags.Ephemeral });
 }
 
 async function createTicketFromMessage(message, section) {
@@ -1249,7 +1250,7 @@ async function pollSocialFeeds(options = {}) {
         }
         results.push(`${feed.label}: posted ${newItems.length} new item(s)`);
       } catch (error) {
-        console.error(`Social feed failed (${feed.label}):`, error.message);
+        console.log(`Social feed skipped (${feed.label}): ${error.message}`);
         results.push(`${feed.label}: failed (${error.message})`);
       }
     }
@@ -1376,7 +1377,7 @@ client.once(Events.ClientReady, async () => {
 
   const minutes = Math.max(Number(process.env.SOCIAL_POLL_MINUTES || 10), 1);
   setInterval(pollSocialFeeds, minutes * 60 * 1000);
-  pollSocialFeeds().catch((error) => console.error("Initial social poll failed:", error.message));
+  pollSocialFeeds().catch((error) => console.log("Initial social poll skipped:", error.message));
 });
 
 client.on(Events.GuildMemberAdd, announceMemberJoin);
@@ -1557,16 +1558,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (!isTicketChannel(interaction.channel, guildData)) {
-      await interaction.reply({ content: "This is not a ticket channel.", ephemeral: true });
+      await interaction.reply({ content: "This is not a ticket channel.", flags: MessageFlags.Ephemeral });
       return;
     }
 
     if (!canManageTicket(interaction.member, guildData)) {
-      await interaction.reply({ content: "Only ticket staff can use that button.", ephemeral: true });
+      await interaction.reply({ content: "Only ticket staff can use that button.", flags: MessageFlags.Ephemeral });
       return;
     }
 
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     if (action === "close") await closeTicket(interaction.channel, guildData, interaction.user);
     if (action === "reopen") await reopenTicket(interaction.channel, guildData, interaction.user);
@@ -1576,9 +1577,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
     await interaction.editReply("Done.");
   } catch (error) {
     console.error(`Interaction failed (${interaction.customId}):`, error);
-    const reply = { content: "Something went wrong. Check the bot console for details.", ephemeral: true };
-    if (interaction.deferred || interaction.replied) await interaction.editReply(reply).catch(() => null);
-    else await interaction.reply(reply).catch(() => null);
+    if (interaction.deferred || interaction.replied) {
+      await interaction.editReply({ content: "Something went wrong. Check the bot console for details." }).catch(() => null);
+    } else {
+      await interaction
+        .reply({ content: "Something went wrong. Check the bot console for details.", flags: MessageFlags.Ephemeral })
+        .catch(() => null);
+    }
   }
 });
 
